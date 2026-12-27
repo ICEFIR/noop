@@ -57,6 +57,17 @@ describe("mergeRefusals", () => {
       const raw = "github.event_name == 'pull_request' && 'walks' || 'full'";
       expect(refusals([job(1, raw, "CANCELLED"), job(2, "walks", "SUCCESS")], [old, run(2, "success", "05:24:10")])).toEqual([]);
     });
+    test("a failed check of an older run counts until the newer run really passes it", () => {
+      const was = run(1, "failure", "05:22:46");
+      const failed = job(1, "test", "FAILURE");
+      // a label event started a run that skips the job
+      for (const c of ["skipped", "success"]) {
+        const runs = [was, run(2, c, "05:24:10")];
+        expect(refusals([failed, job(2, "test", "SKIPPED")], runs)).toEqual(["test failure"]);
+        expect(refusals([failed, job(2, "lint", "SUCCESS")], runs)).toEqual(["test failure"]);
+      }
+      expect(refusals([failed, job(2, "test", "SUCCESS")], [was, run(2, "success", "05:24:10")])).toEqual([]);
+    });
     test("a newest run that is canceled, failed or running refuses, whatever the older one says", () => {
       const was = run(1, "success", "05:22:46");
       for (const c of ["cancelled", "failure"])
